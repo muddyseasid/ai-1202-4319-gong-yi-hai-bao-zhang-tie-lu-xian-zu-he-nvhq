@@ -32,7 +32,9 @@ class Desk:
                 inserts = ()
             else:
                 raise Problem('RELEASE_HAS_NO_SOURCE')
-            return versions.release(conn,request.get('expected'),inserts,request.get('aliases'),source,moment(request.get('at')))
+            return versions.release(conn,request.get('expected'),inserts,request.get('aliases'),source,
+                                    moment(request.get('at')),
+                                    allow_unpostable=bool(request.get('allow_unpostable', False)))
         return self._write(publish)
 
     def restore(self, request):

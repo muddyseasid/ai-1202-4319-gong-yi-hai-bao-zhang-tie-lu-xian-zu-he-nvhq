@@ -40,10 +40,22 @@
 | 路由 | 关键字段 | 处理 |
 |---|---|---|
 | `POST /api/import` | `batch`, `rows` | 暂存待发布记录，返回通过数与隔离行。 |
-| `POST /api/publish` | `expected`, `batch` 或 `aliases` | 对发布头做版本比较，生成新快照。 |
+| `POST /api/publish` | `expected`, `batch` 或 `aliases` | 对发布头做版本比较，生成新快照前先过词典召回护栏。 |
 | `POST /api/rollback` | `expected`, `target` | 保留持续撤回标记与缩小后的授权范围。 |
 | `POST /api/signals` | `event`, `target`, `kind`, `revision`, `at`, `data` | 按目标修订号写入实时事件，重试使用原事件键。 |
 | `GET /api/state` | 操作员身份 | 查看版本历史和近期响应汇总。 |
+
+### 词典召回护栏
+
+发布新词典（`aliases`）在生成快照前，用与在线检索同构的倒排索引做发布前回归，保证“新叫法能搜到、撞词改写有处可贴、旧问法不失效”：
+
+- **可贴判定**：target 的每个词项都要在某条在册栏位的可检索文本（标题/正文/标签）中出现，仅靠共用词命中不算可贴。
+- **撞词改写**：同一词面在新旧版指向不同 target，而新 target 在新版目录没有任何可贴栏位时，拒绝发布（`DICTIONARY_REWRITE_UNPOSTABLE`）。
+- **悬空新叫法**：不撞旧词但 target 在目录里无完整覆盖栏位时，拒绝发布（`DICTIONARY_TARGET_UNPOSTABLE`）。
+- **整批回归**：整批替换后，旧词典每个有效 target 在新版在册栏位里仍须能完整召回，否则拒绝发布（`DICTIONARY_RECALL_REGRESSION`）。记录撤回属于正常下架（见 `impact.removed_boards`），不计入回归。
+- 任一护栏失败都在事务内回滚，发布头版号与旧词典保持不变，线上继续按旧版规划。操作员确知风险时可在请求中加 `"allow_unpostable": true` 跳过拦截，此时发布结果仍带 `recall_guard` 诊断报告。
+
+护栏错误与 `EDITION_ADVANCED`、`EMPTY_EDITION`、`OVERLAPPING_ALIASES` 同为 `409`，且不会推进版号。
 
 发布响应的 `impact` 下用 `posting_permissions` 展示本版业务目录。运行状态的 `traffic.posting_itinerary` 汇总近期查询中实际出具的结果和拒绝原因。
 

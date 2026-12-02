@@ -7,7 +7,7 @@
 | 序号 | 模块 | 职责 | 实现 | 测试 |
 |---|---|---|---|---|
 | M1 | 来源登记 | 按来源编号和修订号记录提交，隔离格式异常及同版冲突。 | `src/posterwalk/board_inventory/service.py`、`src/posterwalk/board_inventory/manifest.py` | `tests/test_intake.py` |
-| M2 | 在线发布 | 事务提交当前索引、词典与授权指纹。撤回与收紧授权跨回滚保留。 | `src/posterwalk/permit_maps/service.py`、`src/posterwalk/permit_maps/reconcile.py` | `tests/test_edition.py` |
+| M2 | 在线发布 | 事务提交当前索引、词典与授权指纹；发布前用召回护栏拦截悬空改写与旧问法回归。撤回与收紧授权跨回滚保留。 | `src/posterwalk/permit_maps/service.py`、`src/posterwalk/permit_maps/reconcile.py`、`src/posterwalk/permit_maps/recall_guard.py` | `tests/test_edition.py`、`tests/test_recall_guard.py` |
 | M3 | 查询理解 | 按生效窗口解读词典，以原文字符区间提供改写证据。 | `src/posterwalk/poster_intent/service.py`、`src/posterwalk/poster_intent/rewrite.py` | `tests/test_query.py` |
 | M4 | 多路检索 | 先检验可见范围，再融合文本倒排与第二条检索路径。 | `src/posterwalk/walk_postings/service.py`、`src/posterwalk/walk_postings/postings.py` | `tests/test_recall.py` |
 | M5 | 业务裁决 | 把候选裁决为可接受或排除，记录业务依据和必要的数值。 | `src/posterwalk/itinerary_solver/service.py`、`src/posterwalk/itinerary_solver/solver_rules.py` | `tests/test_policy.py` |
@@ -28,5 +28,7 @@
 | TRAP-50 | 两条召回路径分数级差过大 | 采用秩融合，缩放后排序一致 | `src/posterwalk/walk_postings/postings.py` | `tests/test_recall.py::TestRecall::test_rank_fusion_is_invariant_under_channel_scaling` |
 | TRAP-53 | 同批次其余请求有不同长度 | 按请求独立构造和裁决候选 | `src/posterwalk/posting_route/service.py` | `tests/test_receipt.py::TestReceipt::test_mixed_batch_matches_single_request` |
 | TRAP-54 | 词典更新时旧检索条目被复用 | 联动更新各阶段版本与输入指纹 | `src/posterwalk/permit_maps/service.py` | `tests/test_receipt.py::TestReceipt::test_revision_invalidates_every_stage_and_returns_from_new_process` |
+| TRAP-55 | 撞词改写把常用问法引到无栏位可贴的概念 | 发布前召回护栏按 target 完整覆盖判定，无落点即拒绝并保留旧版 | `src/posterwalk/permit_maps/recall_guard.py` | `tests/test_recall_guard.py::TestDictionaryRecallGuard::test_unpostable_new_alias_is_rejected_and_head_unchanged` |
+| TRAP-56 | 整批替换词典使旧 target 失去全部落点 | 对旧词典逐条做召回回归，失败抛 `DICTIONARY_RECALL_REGRESSION`，事务回滚版号不动 | `src/posterwalk/permit_maps/recall_guard.py` | `tests/test_recall_guard.py::TestDictionaryRecallGuard::test_pure_recall_regression_when_old_target_loses_all_boards` |
 
 变动的完整示例在 `sample_data/board-inventory.json`。依次执行登记、发布、正常查询、线上事件、退化查询、增量发布及回滚，由 `demo` 在独立台账重放。

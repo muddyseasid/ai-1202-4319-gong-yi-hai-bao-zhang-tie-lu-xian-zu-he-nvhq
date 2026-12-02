@@ -1,4 +1,5 @@
 from .contracts import Edition, alias_entries
+from .recall_guard import guard_dictionary
 from .reconcile import apply_changes, recover_rows, summarize_change
 from ..primitives import Problem, decode, fingerprint, integer, stable
 
@@ -33,15 +34,20 @@ def _activate(connection, previous, parts, source, at):
     return {'edition': number, 'parent': previous.number, 'stamp': stamp, 'records': len(edition.rows)}
 
 
-def release(connection, expected, incoming, aliases, source, at):
+def release(connection, expected, incoming, aliases, source, at, *, allow_unpostable=False):
     current = checked_head(connection, expected)
     vocab = current.aliases if aliases is None else alias_entries(aliases)
     rows, tombstones, scope, changed, skipped = apply_changes(current, incoming)
     parts = dict(rows=rows, aliases=vocab, tombstones=tombstones, scoped=scope)
     if fingerprint(parts) == current.stamp:
         raise Problem('EMPTY_EDITION', status=409)
+    # 发布前召回护栏：撞词改写无处可贴、新叫法无对应栏位、或旧问法唯一栏位丢失时，
+    # 在事务内拒绝，头版号与旧词典保持不变，线上继续按旧版规划。
+    guard = guard_dictionary(current.rows, current.aliases, rows, vocab,
+                             allow_unpostable=allow_unpostable)
     report = _activate(connection, current, parts, source, at)
-    report.update(changed=changed, unchanged=skipped, impact=summarize_change(current.rows, rows))
+    report.update(changed=changed, unchanged=skipped, impact=summarize_change(current.rows, rows),
+                   recall_guard=guard.payload())
     return report
 
 

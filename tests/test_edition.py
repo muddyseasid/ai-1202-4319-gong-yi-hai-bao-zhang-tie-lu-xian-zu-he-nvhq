@@ -15,15 +15,18 @@ class TestEdition(Workspace):
 
     def test_concurrent_publishers_compare_same_head(self):
         self.install_catalog()
-        def contender(target):
+        def contender(seed):
+            # 全新词面指向目录中真实可贴的词面（社区/海报在栏位标签与正文中），
+            # 护栏据此放行；两次提交内容一致，本测试只验证并发版号争用。
+            aliases = [{'term': f'并发叫法{seed}', 'target': '社区 海报'}]
             try:
-                return self.desk.release({'expected':1,'aliases':[{'term':'changed','target':target}]})['edition']
+                return self.desk.release({'expected': 1, 'aliases': aliases})['edition']
             except Problem as error:
                 return error.code
         with ThreadPoolExecutor(2) as runners:
-            observed=list(runners.map(contender,('first','second')))
-        self.assertCountEqual(observed,[2,'EDITION_ADVANCED'])
-        self.assertEqual([entry['sequence'] for entry in self.desk.inspect()['history']],[2,1])
+            observed = list(runners.map(contender, (1, 2)))
+        self.assertCountEqual(observed, [2, 'EDITION_ADVANCED'])
+        self.assertEqual([entry['sequence'] for entry in self.desk.inspect()['history']], [2, 1])
 
     def test_restore_does_not_resurrect_withdrawal(self):
         self.install_catalog()
