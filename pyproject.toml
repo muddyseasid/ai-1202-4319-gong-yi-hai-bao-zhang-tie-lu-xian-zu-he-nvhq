@@ -1,0 +1,10 @@
+[project]
+name = "posterwalk"
+version = "0.1.0"
+description = "公益海报张贴路线组合"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

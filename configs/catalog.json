@@ -1,0 +1,37 @@
+{
+  "fields": {
+    "block": {
+      "kind": "text"
+    },
+    "open_minutes": {
+      "kind": "integer",
+      "max": 4102444800,
+      "min": 0
+    },
+    "permission": {
+      "kind": "text"
+    },
+    "reach": {
+      "kind": "integer",
+      "max": 4102444800,
+      "min": 0
+    },
+    "service_min": {
+      "kind": "integer",
+      "max": 4102444800,
+      "min": 0
+    },
+    "slot_cm": {
+      "kind": "integer",
+      "max": 4102444800,
+      "min": 0
+    },
+    "walking_min": {
+      "kind": "integer",
+      "max": 4102444800,
+      "min": 0
+    }
+  },
+  "market": "street",
+  "title": "公益海报张贴路线组合"
+}
